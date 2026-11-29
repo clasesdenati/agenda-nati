@@ -935,6 +935,10 @@ window.addEventListener('error', function(e){
     <h2>Alumnos</h2>
     <input type="text" id="alumnosSearch" placeholder="Buscar alumno" autocomplete="off"
       style="width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:8px;font-family:var(--font-ui);font-size:0.95rem;background:#fdfcfa;margin-bottom:8px;">
+    <div class="hist-ctrl" id="alumnosOrden" style="margin-bottom:8px;">
+      <button type="button" class="hist-pill active" data-o="nro">Por número</button>
+      <button type="button" class="hist-pill" data-o="az">A–Z</button>
+    </div>
     <div id="alumnosList"></div>
     <div class="modal-actions">
       <button class="btn-ghost" id="newAlumnoBtn">+ Nuevo alumno</button>
@@ -1277,12 +1281,27 @@ function normName(t){
   return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 }
 function alumnoById(id){ return alumnos.find(a=>a.id===id); }
+/* ---- Número de ficha: 001/2026, 002/2026… (cada año arranca de nuevo; una ficha por alumno por año) ---- */
+function tsAlumno(a){ const m = /^al_(\d+)_/.exec(a.id || ''); return m ? +m[1] : 0; }
+function anioDeAlumno(a){ return a.anio || (tsAlumno(a) ? new Date(tsAlumno(a)).getFullYear() : new Date().getFullYear()); }
+function numeroAlumno(a){ return a && a.nro ? String(a.nro).padStart(3,'0') + '/' + a.anio : ''; }
+function ensureNumeros(){
+  let cambio = false; const max = {};
+  alumnos.forEach(a=>{ if(a.anio && a.nro) max[a.anio] = Math.max(max[a.anio] || 0, a.nro); });
+  alumnos.filter(a=> !(a.anio && a.nro)).sort((x,y)=> tsAlumno(x) - tsAlumno(y)).forEach(a=>{
+    a.anio = anioDeAlumno(a); max[a.anio] = (max[a.anio] || 0) + 1; a.nro = max[a.anio]; cambio = true;
+  });
+  if(cambio) saveAlumnos();
+}
+// si hay varias fichas con el mismo nombre (una por año), gana la más nueva
 function findAlumnoByName(name){
   const n = normName(name);
-  return alumnos.find(a=> normName(a.nombre) === n);
+  return alumnos.filter(a=> normName(a.nombre) === n).sort((a,b)=> (b.anio||0) - (a.anio||0) || (b.nro||0) - (a.nro||0))[0];
 }
 function createAlumno(nombre){
-  const a = { id:'al_'+Date.now()+'_'+Math.random().toString(36).slice(2,7), nombre:String(nombre).trim(), telefono:'', nivel:'', notas:'' };
+  const anio = new Date().getFullYear();
+  const nro = alumnos.filter(x=> x.anio === anio).reduce((m,x)=> Math.max(m, x.nro || 0), 0) + 1;
+  const a = { id:'al_'+Date.now()+'_'+Math.random().toString(36).slice(2,7), nombre:String(nombre).trim(), telefono:'', nivel:'', notas:'', anio, nro };
   alumnos.push(a);
   saveAlumnos();
   return a;
@@ -1290,6 +1309,7 @@ function createAlumno(nombre){
 // Toda clase tiene que tener ficha: si falta (datos viejos, respaldos, lista de
 // espera…) se vincula por nombre exacto o se crea una ficha con ese nombre.
 function ensureAlumnos(){
+  ensureNumeros();
   let cambioAl = false, cambioEv = false;
   events.forEach(e=>{
     if(e.type === 'personal') return;
@@ -1992,7 +2012,7 @@ function renderNameSuggest(){
   list.forEach(a=>{
     const b = document.createElement('button');
     b.type = 'button';
-    b.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)}</span><span class="ns-meta">${escapeHtml(alumnoMeta(a))}</span>`;
+    b.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)} <span style="font-weight:400;font-family:var(--font-num);font-size:0.7rem;color:var(--ink-soft);">${numeroAlumno(a)}</span></span><span class="ns-meta">${escapeHtml(alumnoMeta(a))}</span>`;
     b.addEventListener('click', ()=>{
       titleInputEl.value = a.nombre;
       pickedAlumnoId = a.id;
@@ -3012,7 +3032,7 @@ function renderResumen(){
   body.appendChild(cajaEl);
   actualizarCaja();
   if(resModo !== 'mes') return;
-  if(!lista.length){ body.insertAdjacentHTML('beforeend', '<div style="color:var(--ink-soft);font-size:0.85rem;">No hay clases dadas este mes.</div>'); return; }
+  if(!lista.length){ body.insertAdjacentHTML('beforeend', '<div style="color:var(--ink-soft);font-size:0.85rem;">No hay clases dadas este mes.</div>'); if(ini.getMonth() === 11) resumenAnual(body, ini.getFullYear()); return; }
   const tit = document.createElement('div');
   tit.style.cssText = 'font-size:0.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);margin:4px 0 2px;';
   tit.textContent = 'Top 5 de alumnos';
@@ -3026,6 +3046,36 @@ function renderResumen(){
     const r = document.createElement('div');
     r.className = 'res-row';
     r.style.gridTemplateColumns = '1fr 48px 48px';
+    r.innerHTML = `<div>${i+1}. ${escapeHtml(p.nombre)}</div><div>${p.dadas}</div><div class="${p.debe?'debe':''}">${p.debe}</div>`;
+    if(p.id) r.addEventListener('click', ()=> openAlumno(p.id));
+    body.appendChild(r);
+  });
+  // en diciembre: el mismo resumen, pero de todo el año
+  if(ini.getMonth() === 11) resumenAnual(body, ini.getFullYear());
+}
+function resumenAnual(body, anio){
+  const { t, lista } = statsRango(new Date(anio, 0, 1), new Date(anio, 11, 31));
+  const sep = document.createElement('div');
+  sep.style.cssText = 'margin:18px 0 8px;padding-top:12px;border-top:2px solid var(--line-strong);font-weight:700;color:var(--brand);';
+  sep.textContent = 'Resumen de clases · Año ' + anio;
+  body.appendChild(sep);
+  body.insertAdjacentHTML('beforeend', `<div class="res-tiles res-tiles3">
+    <div class="res-tile t-cob"><b>${t.pagos}</b><span>Efectivo</span></div>
+    <div class="res-tile t-transf"><b>${t.transf}</b><span>Transfer.</span></div>
+    <div class="res-tile t-debe"><b>${t.debe}</b><span>Sin pagar</span></div>
+    <div class="res-tile t-dadas"><b>${t.gratis}</b><span>Sin costo</span></div></div>`);
+  if(!lista.length) return;
+  const tit = document.createElement('div');
+  tit.style.cssText = 'font-size:0.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);margin:4px 0 2px;';
+  tit.textContent = 'Top 5 de alumnos · ' + anio;
+  body.appendChild(tit);
+  const head = document.createElement('div');
+  head.className = 'res-row head'; head.style.gridTemplateColumns = '1fr 48px 48px';
+  head.innerHTML = '<div>Alumno</div><div>Dadas</div><div>Debe</div>';
+  body.appendChild(head);
+  lista.slice(0,5).forEach((p,i)=>{
+    const r = document.createElement('div');
+    r.className = 'res-row'; r.style.gridTemplateColumns = '1fr 48px 48px';
     r.innerHTML = `<div>${i+1}. ${escapeHtml(p.nombre)}</div><div>${p.dadas}</div><div class="${p.debe?'debe':''}">${p.debe}</div>`;
     if(p.id) r.addEventListener('click', ()=> openAlumno(p.id));
     body.appendChild(r);
@@ -3453,7 +3503,7 @@ function renderArrSuggest(){
   box.innerHTML = '';
   list.forEach(a=>{
     const b = document.createElement('button'); b.type = 'button';
-    b.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)}</span><span class="ns-meta">${escapeHtml(a.nivel || '')}</span>`;
+    b.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)} <span style="font-weight:400;font-family:var(--font-num);font-size:0.7rem;color:var(--ink-soft);">${numeroAlumno(a)}</span></span><span class="ns-meta">${escapeHtml(a.nivel || '')}</span>`;
     b.addEventListener('click', ()=>{ document.getElementById('arr-nombre').value = a.nombre; box.classList.add('hidden'); document.getElementById('arr-nota').focus(); });
     box.appendChild(b);
   });
@@ -3520,7 +3570,7 @@ function renderWaitSuggest(){
   list.forEach(a=>{
     const b = document.createElement('button');
     b.type = 'button';
-    b.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)}</span><span class="ns-meta">${escapeHtml(a.nivel || '')}</span>`;
+    b.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)} <span style="font-weight:400;font-family:var(--font-num);font-size:0.7rem;color:var(--ink-soft);">${numeroAlumno(a)}</span></span><span class="ns-meta">${escapeHtml(a.nivel || '')}</span>`;
     b.addEventListener('click', ()=>{ input.value = a.nombre; box.classList.add('hidden'); });
     box.appendChild(b);
   });
@@ -3922,15 +3972,18 @@ function markDistintos(a,b){
 function similarAlumnos(id){
   const a = alumnoById(id);
   if(!a) return [];
-  return alumnos.filter(o=> o.id !== id && !distintos.includes(pairKey(id, o.id)) && similarNames(a.nombre, o.nombre));
+  return alumnos.filter(o=> o.id !== id && anioDeAlumno(o) === anioDeAlumno(a) && !distintos.includes(pairKey(id, o.id)) && similarNames(a.nombre, o.nombre));   // la misma persona en otro año es otra ficha a propósito
 }
 
+let alumnosOrden = 'nro';
+document.querySelectorAll('#alumnosOrden button').forEach(b=> b.addEventListener('click', ()=>{ alumnosOrden = b.dataset.o; renderAlumnosList(); }));
 function renderAlumnosList(){
   const q = normName(document.getElementById('alumnosSearch').value);
   const list = document.getElementById('alumnosList');
   list.innerHTML = '';
   const items = alumnos.filter(a=> !q || normName(a.nombre).includes(q))
-    .sort((a,b)=> a.nombre.localeCompare(b.nombre,'es'));
+    .sort(alumnosOrden === 'az' ? (a,b)=> a.nombre.localeCompare(b.nombre,'es') : (a,b)=> (b.anio||0) - (a.anio||0) || (a.nro||0) - (b.nro||0));
+  document.querySelectorAll('#alumnosOrden button').forEach(b=> b.classList.toggle('active', b.dataset.o === alumnosOrden));
   if(items.length === 0){
     list.innerHTML = '<p style="color:var(--ink-soft);font-size:0.88rem;">' + (alumnos.length ? 'No encontré ese alumno.' : 'Todavía no hay alumnos. Se crean solos al agendar una clase.') + '</p>';
     return;
@@ -3940,7 +3993,7 @@ function renderAlumnosList(){
     const row = document.createElement('div');
     row.className = 'alumno-row';
     const meta = a.nivel || '';
-    row.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)}</span>
+    row.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)} <span style="font-weight:400;font-family:var(--font-num);font-size:0.72rem;color:var(--ink-soft);">${numeroAlumno(a)}</span></span>
       <span class="ar-meta">${sim.length ? '<span style="color:#b4482b;font-weight:600;">¿repetido? </span>' : ''}${escapeHtml(meta)}</span>`;
     row.addEventListener('click', ()=> openAlumno(a.id));
     list.appendChild(row);
@@ -3964,7 +4017,7 @@ function openAlumno(id, focus){
   fichaVista = null; fichaMes = null;      // se eligen solas según cuánto viene el alumno
   fichaQue = 'todas'; fichaN = 2; fichaDet = 'det';
   const a = id ? alumnoById(id) : null;
-  document.getElementById('fichaTitle').textContent = a ? 'Ficha' : 'Nuevo alumno';
+  document.getElementById('fichaTitle').textContent = a ? 'Ficha · ' + numeroAlumno(a) : 'Nuevo alumno';
   document.getElementById('fa-nombre').value = a ? a.nombre : '';
   document.getElementById('fa-tel').value = a ? (a.telefono||'') : '';
   setNivel(a ? (a.nivel||'') : '');
@@ -4148,7 +4201,7 @@ document.getElementById('fa-save').addEventListener('click', ()=>{
   a.examen = document.getElementById('fa-examen').value || '';
   a.examenTema = a.examen ? document.getElementById('fa-examen-tema').value.trim() : '';
   saveAlumnos();
-  document.getElementById('fichaTitle').textContent = 'Ficha';
+  document.getElementById('fichaTitle').textContent = 'Ficha · ' + numeroAlumno(a);
   renderFichaExtras();
   renderAlumnosList();
   renderCalendar();
