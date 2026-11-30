@@ -739,7 +739,7 @@ window.addEventListener('error', function(e){
         <button id="menuBuscarBtn">Buscar</button>
         <button id="menuDebenBtn">Deben</button>
         <button id="waitlistBtn">Espera</button>
-        <button id="arrancarBtn">Pendientes</button>
+        <button id="arrancarBtn">Inscripciones</button>
         <button id="menuRecordatoriosBtn">Confirmaciones</button>
         <button id="menuResumenBtn">Resumen</button>
         <button id="menuVistaBtn">Ver semana</button>
@@ -1151,7 +1151,7 @@ window.addEventListener('error', function(e){
 <div class="overlay" id="waitlistOverlay">
   <div class="modal">
     <h2>Lista de espera</h2>
-    <div style="font-size:0.8rem;color:var(--ink-soft);margin-bottom:12px;">Para un día y horario puntual. Si se libera ese cupo, te avisa acá y al borrar la clase.</div>
+    <div style="font-size:0.8rem;color:var(--ink-soft);margin-bottom:12px;">Para un día y horario puntual. Si se libera ese cupo, te avisa al borrar la clase.</div>
 
     <div class="field">
       <label for="w-title">Nombre</label>
@@ -1188,7 +1188,7 @@ window.addEventListener('error', function(e){
 <!-- ============ MODAL: alumnos por arrancar ============ -->
 <div class="overlay" id="arrancarOverlay">
   <div class="modal">
-    <h2>Pendientes</h2>
+    <h2>Inscripciones</h2>
     <div class="field">
       <label for="arr-nombre">Nombre</label>
       <input type="text" id="arr-nombre" autocomplete="off">
@@ -3459,7 +3459,7 @@ function renderAvailability(){
   list.appendChild(hint);
 }
 
-/* ---------------- Pendientes (alumnos que necesitan arrancar, por orden de llegada) ---------------- */
+/* ---------------- Inscripciones (alumnos que necesitan arrancar, por orden de llegada) ---------------- */
 function loadArrancar(){
   try{ const raw = localStorage.getItem('agenda_arrancar'); return raw ? JSON.parse(raw) : []; }catch(e){ return []; }
 }
@@ -3470,7 +3470,7 @@ const arrancarOverlay = document.getElementById('arrancarOverlay');
 function renderArrancar(){
   const box = document.getElementById('arrancarList');
   box.innerHTML = '';
-  if(!arrancar.length){ box.innerHTML = '<div style="color:var(--ink-soft);padding:8px 0;">No hay pendientes.</div>'; return; }
+  if(!arrancar.length){ box.innerHTML = '<div style="color:var(--ink-soft);padding:8px 0;">No hay nadie anotado.</div>'; return; }
   arrancar.slice().sort((a,b)=> a.createdAt - b.createdAt).forEach((a,i)=>{
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);';
