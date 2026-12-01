@@ -229,15 +229,15 @@
     font-size:0.7rem;
     text-transform:lowercase;
     color:var(--ink-soft);
-    font-weight:600;
+    font-weight:700;
   }
   .day-head .dnum{
     font-family:var(--font-num);
     font-size:0.95rem;
-    font-weight:600;
+    font-weight:800;
   }
-  .day-head.is-today .dnum{ color:var(--recurrente); }
-  .day-head.is-today, .task-row.hoy, .day-col.hoy{ background:#e6f4f1; }   /* hoy: todo el día con una sombra verde suave */
+  .day-head .dcirc{ display:inline-block; padding:2px 11px 3px; border:1.5px solid transparent; border-radius:999px; }
+  .day-head.is-today .dcirc{ border-color:var(--brand); }   /* hoy: solo el día y el número rodeados con un círculo del azul de los bordes */
   .corner{
     border-bottom:1px solid var(--line-strong);
     background:var(--bg);
@@ -1540,7 +1540,7 @@ function renderCalendar(){
     visibleDates.push(d);
     const head = document.createElement('div');
     head.className = 'day-head' + (sameDate(d, today) ? ' is-today' : '') + (isDayBlocked(toISODate(d)) ? ' sin-clase' : '');
-    head.innerHTML = `<div class="dname">${DOW_SHORT[d.getDay()]}</div><div class="dnum">${d.getDate()}</div>`;
+    head.innerHTML = `<div class="dcirc"><div class="dname">${DOW_SHORT[d.getDay()]}</div><div class="dnum">${d.getDate()}</div></div>`;
     head.addEventListener('click', ()=> openDia(toISODate(d)));
     cal.appendChild(head);
   }
