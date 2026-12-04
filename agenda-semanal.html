@@ -93,7 +93,7 @@
     height:36px;
     padding:0 10px;
     border:1.5px solid var(--brand);
-    border-radius:20px;
+    border-radius:11px;
     color:var(--ink);
     font-size:0.85rem;
     display:flex; align-items:center; justify-content:center;
@@ -236,8 +236,9 @@
     font-size:0.95rem;
     font-weight:800;
   }
-  .day-head .dcirc{ display:inline-block; padding:2px 11px 3px; border:1.5px solid transparent; border-radius:999px; }
-  .day-head.is-today .dcirc{ border-color:var(--brand); }   /* hoy: solo el día y el número rodeados con un círculo del azul de los bordes */
+  .day-head .dcirc{ display:block; margin:0 -2px; padding:2px 0 3px; border:1.5px solid transparent; border-radius:11px; }
+  .calendar.semana .day-head .dcirc{ margin:0 -3px; }
+  .day-head.is-today .dcirc{ border-color:var(--brand); }   /* hoy: el día y el número en un recuadro del azul de los bordes, del ancho de la columna */
   .corner{
     border-bottom:1px solid var(--line-strong);
     background:var(--bg);
