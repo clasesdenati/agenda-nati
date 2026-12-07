@@ -295,8 +295,8 @@
   }
   .slot-hora span{ font-weight:400; font-family:var(--font-ui); font-size:0.62rem; color:var(--ink-soft); }
   .slot-card.tarea{ background:var(--personal-bg); border:1.5px dashed var(--personal); min-height:109px; display:flex; flex-direction:column; }
-  .slot-card.tarea .slot-hora{ color:#12504a; }
-  .slot-card.tarea .tarea-txt{ flex:1; display:flex; align-items:center; justify-content:center; text-align:center; padding:2px 6px 8px; font-size:0.74rem; font-weight:600; color:#12504a; line-height:1.25; overflow:hidden; }
+  .slot-card.tarea .slot-hora{ color:inherit; }
+  .slot-card.tarea .tarea-txt{ flex:1; display:flex; align-items:center; justify-content:center; text-align:center; padding:2px 6px 8px; font-size:0.74rem; font-weight:600; color:inherit; line-height:1.25; overflow:hidden; }
   .slot-card.libre{ background:transparent; border-style:dashed; padding-bottom:6px; }
   .slot-card.libre .slot-hora{ color:var(--ink-soft); padding-bottom:0; }
   .slot-card .event-block{ position:relative; left:auto; right:auto; top:auto; height:auto; margin-bottom:2px; padding:3px 5px; min-height:20px; justify-content:center; }
@@ -1558,6 +1558,7 @@ function renderCalendar(){
           const chip = document.createElement('div');
           chip.className = 'task-chip';
           chip.textContent = '📍 ' + String(t.title).replace(/\s*\n\s*/g, ' · ');
+          pintarTarea(chip, toISODate(date));
           chip.addEventListener('click', ()=> openTareas(toISODate(date)));
           taskRow.appendChild(chip);
         });
@@ -1565,6 +1566,7 @@ function renderCalendar(){
         const chip = document.createElement('div');
         chip.className = 'task-chip';
         chip.textContent = `📍 Tareas (${tareasDia.length})`;
+        pintarTarea(chip, toISODate(date));
         chip.addEventListener('click', ()=> openTareas(toISODate(date)));
         taskRow.appendChild(chip);
       }
@@ -1606,6 +1608,7 @@ function renderCalendar(){
       if(esTarea){
         const t = evs[0], card = document.createElement('div');
         card.className = 'slot-card tarea';
+        pintarTarea(card, iso);
         card.dataset.m = m;
         const rango = minutesToTime(m);
         card.innerHTML = `<div class="slot-hora">${rango}</div><div class="tarea-txt">${escapeHtml(String(t.title).replace(/\s*\n\s*/g, ' · '))}</div>`;
@@ -2784,6 +2787,16 @@ document.querySelectorAll('#franjaRow button').forEach(b=> b.addEventListener('c
 
 /* ---- Calendario del mes (se abre tocando las fechas de arriba) ---- */
 const calOverlay = document.getElementById('calOverlay');
+/* ---- Color de las tareas: cambia mes a mes ---- */
+const COLORES_TAREA = ['#F4B8B8','#F5D5C5','#D9A58F','#D8B58C','#C99583','#D5C1E8','#C9A9C9','#E2C5D2','#F4C2D7','#EBC6B8','#F6E2A8','#F7C6A3'];   // enero … diciembre
+function colorTarea(iso){
+  const bg = COLORES_TAREA[+String(iso).slice(5,7) - 1] || '#dff1ee';
+  const n = parseInt(bg.slice(1), 16), k = 0.72;
+  const borde = '#' + [n>>16 & 255, n>>8 & 255, n & 255].map(v=> Math.round(v*k).toString(16).padStart(2,'0')).join('');
+  return { bg, borde, texto:'#3b2f2f' };
+}
+function pintarTarea(el, iso){ const c = colorTarea(iso); el.style.background = c.bg; el.style.color = c.texto; el.style.borderColor = c.borde; }
+
 /* ---- Feriados de Uruguay (fechas oficiales; si el Poder Ejecutivo traslada alguno, se corrige acá) ---- */
 const _feriadosCache = {};
 function feriadosDelAnio(y){
