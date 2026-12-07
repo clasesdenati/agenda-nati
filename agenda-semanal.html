@@ -2790,9 +2790,11 @@ const calOverlay = document.getElementById('calOverlay');
 /* ---- Color de las tareas: cambia mes a mes ---- */
 const COLORES_TAREA = ['#F4B8B8','#F5D5C5','#D9A58F','#D8B58C','#C99583','#D5C1E8','#C9A9C9','#E2C5D2','#F4C2D7','#EBC6B8','#F6E2A8','#F7C6A3'];   // enero … diciembre
 function colorTarea(iso){
-  const bg = COLORES_TAREA[+String(iso).slice(5,7) - 1] || '#dff1ee';
-  const n = parseInt(bg.slice(1), 16), k = 0.72;
-  const borde = '#' + [n>>16 & 255, n>>8 & 255, n & 255].map(v=> Math.round(v*k).toString(16).padStart(2,'0')).join('');
+  const base = COLORES_TAREA[+String(iso).slice(5,7) - 1] || '#dff1ee';
+  const n = parseInt(base.slice(1), 16), rgb = [n>>16 & 255, n>>8 & 255, n & 255];
+  const hex = v=> '#' + v.map(x=> Math.round(x).toString(16).padStart(2,'0')).join('');
+  const bg = hex(rgb.map(x=> x + (255 - x) * 0.55));        // el mismo color, más clarito (pastel)
+  const borde = hex(rgb.map(x=> x * 0.88));                  // el borde conserva el tono original
   return { bg, borde, texto:'#3b2f2f' };
 }
 function pintarTarea(el, iso){ const c = colorTarea(iso); el.style.background = c.bg; el.style.color = c.texto; el.style.borderColor = c.borde; }
