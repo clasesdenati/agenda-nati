@@ -3997,7 +3997,16 @@ function renderAlumnosList(){
   const q = normName(document.getElementById('alumnosSearch').value);
   const list = document.getElementById('alumnosList');
   list.innerHTML = '';
-  const items = alumnos.filter(a=> !q || normName(a.nombre).includes(q))
+  // se busca por nombre, número de ficha (001/2026, 001, 2026) o nivel
+  const qraw = document.getElementById('alumnosSearch').value.trim().toLowerCase();
+  const coincide = a=>{
+    if(!qraw) return true;
+    if(normName(a.nombre).includes(q) && q) return true;
+    if(normName(a.nivel || '').includes(q) && q) return true;
+    const num = numeroAlumno(a);
+    return !!num && (num.includes(qraw) || (/^\d+$/.test(qraw) && +qraw === a.nro));
+  };
+  const items = alumnos.filter(coincide)
     .sort(alumnosOrden === 'az' ? (a,b)=> a.nombre.localeCompare(b.nombre,'es') : (a,b)=> (b.anio||0) - (a.anio||0) || (a.nro||0) - (b.nro||0));
   document.querySelectorAll('#alumnosOrden button').forEach(b=> b.classList.toggle('active', b.dataset.o === alumnosOrden));
   if(items.length === 0){
