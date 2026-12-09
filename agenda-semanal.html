@@ -2718,6 +2718,17 @@ document.getElementById('menuVistaBtn').addEventListener('click', ()=>{
 /* ---- Recordatorios (avisar de la clase del día siguiente) ---- */
 const recOverlay = document.getElementById('recOverlay');
 let recFecha = null;   // 'YYYY-MM-DD'
+// ¿es la 2ª, 3ª… hora seguida del mismo alumno ese día? (devuelve 1 si es la primera)
+function horaSeguida(e, iso, clases){
+  const mismo = o=> (e.alumnoId && o.alumnoId === e.alumnoId) || normName(o.title) === normName(e.title);
+  let n = 1, cur = e, guard = 0;
+  while(guard++ < 6){
+    const ant = clases.find(o=> o.id !== cur.id && mismo(o) && o.endTime === cur.startTime);
+    if(!ant) break;
+    n++; cur = ant;
+  }
+  return n;
+}
 function renderRecordatorios(){
   const d = new Date(recFecha+'T00:00:00');
   const hoyISO = toISODate(new Date()), manISO = toISODate(addDays(new Date(),1));
@@ -2747,7 +2758,8 @@ function renderRecordatorios(){
     row.querySelector('.rec-check').addEventListener('click', ()=>{ setAvisado(!getRegistro(e.id, recFecha).avisado); renderRecordatorios(); });
     row.querySelector('.rec-wa').addEventListener('click', ()=>{
       setAvisado(true);
-      window.open(waUrl(e, buildWhatsAppMessage(e, recFecha)), '_blank');
+      const nHora = horaSeguida(e, recFecha, clases);   // en la 2ª hora seguida ya recibió día y hora en la primera
+      window.open(waUrl(e, nHora > 1 ? `${nHora}hs ${dayPhrase(recFecha)}!` : buildWhatsAppMessage(e, recFecha)), '_blank');
       renderRecordatorios();
     });
     lista.appendChild(row);
@@ -2788,13 +2800,12 @@ document.querySelectorAll('#franjaRow button').forEach(b=> b.addEventListener('c
 /* ---- Calendario del mes (se abre tocando las fechas de arriba) ---- */
 const calOverlay = document.getElementById('calOverlay');
 /* ---- Color de las tareas: cambia mes a mes ---- */
-const COLORES_TAREA = ['#F4B8B8','#F5D5C5','#D9A58F','#D8B58C','#C99583','#D5C1E8','#C9A9C9','#E2C5D2','#F4C2D7','#EBC6B8','#F6E2A8','#F7C6A3'];   // enero … diciembre
+const COLORES_TAREA = ['#D9E3D2','#CDEAE7','#D2E6F5','#D8DDF3','#E2D6F2','#EBD5E3','#F8D4CC','#FAF2DE','#F8D5DE','#FBE0CF','#F9EDC5','#D0EDE0'];
+// enero salvia · febrero turquesa · marzo celeste · abril lavanda · mayo lila · junio malva · julio coral · agosto vainilla · setiembre rosa · octubre durazno · noviembre amarillo · diciembre menta
 function colorTarea(iso){
-  const base = COLORES_TAREA[+String(iso).slice(5,7) - 1] || '#dff1ee';
-  const n = parseInt(base.slice(1), 16), rgb = [n>>16 & 255, n>>8 & 255, n & 255];
-  const hex = v=> '#' + v.map(x=> Math.round(x).toString(16).padStart(2,'0')).join('');
-  const bg = hex(rgb.map(x=> x + (255 - x) * 0.55));        // el mismo color, más clarito (pastel)
-  const borde = hex(rgb.map(x=> x * 0.88));                  // el borde conserva el tono original
+  const bg = COLORES_TAREA[+String(iso).slice(5,7) - 1] || '#dff1ee';
+  const n = parseInt(bg.slice(1), 16), k = 0.78;
+  const borde = '#' + [n>>16 & 255, n>>8 & 255, n & 255].map(v=> Math.round(v*k).toString(16).padStart(2,'0')).join('');
   return { bg, borde, texto:'#3b2f2f' };
 }
 function pintarTarea(el, iso){ const c = colorTarea(iso); el.style.background = c.bg; el.style.color = c.texto; el.style.borderColor = c.borde; }
@@ -2940,20 +2951,23 @@ function openPruebas(iso){
   alumnos.filter(a=> a.examen === iso).sort((x,y)=> x.nombre.localeCompare(y.nombre,'es')).forEach(a=>{
     const r = document.createElement('div');
     r.className = 'res-row';
-    r.style.gridTemplateColumns = '1fr auto';
-    r.style.alignItems = 'center';
-    r.innerHTML = `<div style="text-align:left;font-family:var(--font-ui);">${escapeHtml(a.nombre)}${a.examenTema ? ` <span style="color:var(--ink-soft);font-size:0.78rem;">· ${escapeHtml(a.examenTema)}</span>` : ''}</div><button type="button" class="btn-ghost" style="padding:4px 10px;font-size:0.78rem;">Ficha</button>`;
-    r.querySelector('button').addEventListener('click', (e)=>{
+    r.style.gridTemplateColumns = '1fr auto auto';
+    r.style.alignItems = 'center'; r.style.gap = '6px';
+    const bst = 'padding:4px 10px;font-size:0.78rem;border:1px solid var(--line-strong);border-radius:8px;';
+    r.innerHTML = `<div style="text-align:left;font-family:var(--font-ui);">${escapeHtml(a.nombre)}${a.examenTema ? ` <span style="color:var(--ink-soft);font-size:0.78rem;">· ${escapeHtml(a.examenTema)}</span>` : ''}</div><button type="button" class="btn-ghost pr-exitos" style="${bst}">Éxitos</button><button type="button" class="btn-ghost pr-ficha" style="${bst}">Ficha</button>`;
+    // Mensajes por WhatsApp (si el alumno no tiene teléfono, abre su ficha): antes de la prueba "Éxitos" y después, tocando el nombre
+    const wa = (txt)=>{
+      pruebasOverlay.classList.remove('open');
+      if(waPhone(a.telefono)) window.open('https://wa.me/' + waPhone(a.telefono) + '?text=' + encodeURIComponent(txt), '_blank');
+      else openAlumno(a.id);
+    };
+    r.querySelector('.pr-exitos').addEventListener('click', (e)=>{ e.stopPropagation(); wa('Hola! Éxitos hoy!!'); });
+    r.querySelector('.pr-ficha').addEventListener('click', (e)=>{
       e.stopPropagation();
       pruebasOverlay.classList.remove('open');
       openAlumno(a.id);
     });
-    r.addEventListener('click', ()=>{
-      pruebasOverlay.classList.remove('open');
-      // abre directo el WhatsApp del alumno con el saludo; si no tiene teléfono, abre su ficha
-      if(waPhone(a.telefono)) window.open('https://wa.me/' + waPhone(a.telefono) + '?text=' + encodeURIComponent('Hola! Cómo te fue hoy?'), '_blank');
-      else openAlumno(a.id);
-    });
+    r.addEventListener('click', ()=> wa('Hola! Cómo te fue hoy?'));
     lista.appendChild(r);
   });
   pruebasOverlay.classList.add('open');
