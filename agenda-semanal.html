@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi agenda">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="agenda-icon-180.png">
+<link rel="icon" type="image/png" href="agenda-icon-192.png">
 <style>
   :root{
     --bg: #F0F1F3;
@@ -1344,7 +1344,29 @@ function loadEvents(){
     return raw ? JSON.parse(raw) : [];
   }catch(e){ return []; }
 }
+/* ---- Color de las tareas: cada tarea nueva toma al azar uno de los 12 colores, procurando que en la misma semana no se repitan ---- */
+const COLORES_TAREA = ['#F8D5DE','#FBE0CF','#F9EDC5','#D0EDE0','#D9E3D2','#CDEAE7','#D2E6F5','#D8DDF3','#E2D6F2','#EBD5E3','#F8D4CC','#FAF2DE'];
+function colorTarea(evt){
+  const base = (evt && evt.color) || '#D0EDE0';
+  const n = parseInt(base.slice(1), 16), rgb = [n>>16 & 255, n>>8 & 255, n & 255];
+  const hex = v=> '#' + v.map(x=> Math.round(x).toString(16).padStart(2,'0')).join('');
+  return { bg: hex(rgb.map(x=> x + (255 - x) * 0.4)),      // el mismo tono, más clarito
+           borde: hex(rgb.map(x=> x * 0.82)), texto:'#3b2f2f' };
+}
+function ensureColoresTareas(){
+  const sinColor = events.filter(e=> e.type === 'personal' && !e.color && e.date).sort((a,b)=> a.date.localeCompare(b.date));
+  sinColor.forEach(t=>{
+    const d = new Date(t.date + 'T12:00:00'), lun = new Date(d); lun.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const a = toISODate(lun), b = toISODate(new Date(lun.getFullYear(), lun.getMonth(), lun.getDate() + 6));
+    const usos = {}; COLORES_TAREA.forEach(c=> usos[c] = 0);
+    events.forEach(o=>{ if(o.type === 'personal' && o.color && o.date >= a && o.date <= b && usos[o.color] !== undefined) usos[o.color]++; });
+    const min = Math.min(...Object.values(usos));
+    const libres = COLORES_TAREA.filter(c=> usos[c] === min);
+    t.color = libres[Math.floor(Math.random() * libres.length)];
+  });
+}
 function saveEvents(){
+  try{ ensureColoresTareas(); }catch(err){ console.error(err); }
   try{ ensureAlumnos(); }catch(err){ console.error(err); }
   localStorage.setItem('agenda_eventos', JSON.stringify(events));
 }
@@ -1558,7 +1580,7 @@ function renderCalendar(){
           const chip = document.createElement('div');
           chip.className = 'task-chip';
           chip.textContent = '📍 ' + String(t.title).replace(/\s*\n\s*/g, ' · ');
-          pintarTarea(chip, toISODate(date));
+          pintarTarea(chip, t);
           chip.addEventListener('click', ()=> openTareas(toISODate(date)));
           taskRow.appendChild(chip);
         });
@@ -1566,7 +1588,7 @@ function renderCalendar(){
         const chip = document.createElement('div');
         chip.className = 'task-chip';
         chip.textContent = `📍 Tareas (${tareasDia.length})`;
-        pintarTarea(chip, toISODate(date));
+        pintarTarea(chip, tareasDia[0]);
         chip.addEventListener('click', ()=> openTareas(toISODate(date)));
         taskRow.appendChild(chip);
       }
@@ -1608,7 +1630,7 @@ function renderCalendar(){
       if(esTarea){
         const t = evs[0], card = document.createElement('div');
         card.className = 'slot-card tarea';
-        pintarTarea(card, iso);
+        pintarTarea(card, t);
         card.dataset.m = m;
         const rango = minutesToTime(m);
         card.innerHTML = `<div class="slot-hora">${rango}</div><div class="tarea-txt">${escapeHtml(String(t.title).replace(/\s*\n\s*/g, ' · '))}</div>`;
@@ -2193,6 +2215,7 @@ document.getElementById('saveEventBtn').addEventListener('click', ()=>{
   if(currentType === 'personal' && document.getElementById('f-tarea-hora').checked){
     base.conHorario = true;
   }
+  { const prevEv = editingId ? events.find(e=> e.id === editingId) : null; if(prevEv && prevEv.color && currentType === 'personal') base.color = prevEv.color; }   // al editar, conserva su color
 
   let repDate;      // primer día en que aparece (para validar y para mostrarlo al guardar)
   let checkDates = [];
@@ -2759,7 +2782,7 @@ function renderRecordatorios(){
     row.querySelector('.rec-wa').addEventListener('click', ()=>{
       setAvisado(true);
       const nHora = horaSeguida(e, recFecha, clases);   // en la 2ª hora seguida ya recibió día y hora en la primera
-      window.open(waUrl(e, nHora > 1 ? `${nHora}hs ${dayPhrase(recFecha)}!` : buildWhatsAppMessage(e, recFecha)), '_blank');
+      window.open(waUrl(e, nHora > 1 ? `${nHora}hs ${dayPhrase(recFecha).replace(/^de /,'').replace(/^del día /,'el ')}!` : buildWhatsAppMessage(e, recFecha)), '_blank');
       renderRecordatorios();
     });
     lista.appendChild(row);
@@ -2799,16 +2822,10 @@ document.querySelectorAll('#franjaRow button').forEach(b=> b.addEventListener('c
 
 /* ---- Calendario del mes (se abre tocando las fechas de arriba) ---- */
 const calOverlay = document.getElementById('calOverlay');
-/* ---- Color de las tareas: cambia mes a mes ---- */
-const COLORES_TAREA = ['#D9E3D2','#CDEAE7','#D2E6F5','#D8DDF3','#E2D6F2','#EBD5E3','#F8D4CC','#FAF2DE','#F8D5DE','#FBE0CF','#F9EDC5','#D0EDE0'];
-// enero salvia · febrero turquesa · marzo celeste · abril lavanda · mayo lila · junio malva · julio coral · agosto vainilla · setiembre rosa · octubre durazno · noviembre amarillo · diciembre menta
-function colorTarea(iso){
-  const bg = COLORES_TAREA[+String(iso).slice(5,7) - 1] || '#dff1ee';
-  const n = parseInt(bg.slice(1), 16), k = 0.78;
-  const borde = '#' + [n>>16 & 255, n>>8 & 255, n & 255].map(v=> Math.round(v*k).toString(16).padStart(2,'0')).join('');
-  return { bg, borde, texto:'#3b2f2f' };
+function pintarTarea(el, evt){
+  const c = colorTarea(evt);
+  el.style.background = c.bg; el.style.color = c.texto; el.style.borderColor = c.borde;
 }
-function pintarTarea(el, iso){ const c = colorTarea(iso); el.style.background = c.bg; el.style.color = c.texto; el.style.borderColor = c.borde; }
 
 /* ---- Feriados de Uruguay (fechas oficiales; si el Poder Ejecutivo traslada alguno, se corrige acá) ---- */
 const _feriadosCache = {};
