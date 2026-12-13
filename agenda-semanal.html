@@ -295,7 +295,14 @@
   }
   .slot-hora span{ font-weight:400; font-family:var(--font-ui); font-size:0.62rem; color:var(--ink-soft); }
   .slot-card.tarea{ background:var(--personal-bg); border:1.5px dashed var(--personal); min-height:109px; display:flex; flex-direction:column; }
-  .slot-card.tarea .slot-hora{ color:inherit; }
+  .slot-card.tarea .slot-hora{ color:inherit; display:flex; align-items:center; justify-content:space-between; }
+  .tarea-tick{ -webkit-appearance:none; appearance:none; width:20px; height:20px; margin:0; flex:none; background:#fff center/14px 14px no-repeat; border:1.5px solid var(--brand); border-radius:5px; cursor:pointer; }
+  .tarea-tick:checked{ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%23203864' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .slot-card.tarea.hecha{ min-height:0; flex-direction:row; align-items:center; gap:4px; padding:3px 5px; border-style:solid; }
+  .slot-card.tarea.hecha .slot-hora{ display:contents; }
+  .slot-card.tarea.hecha .slot-hora span{ font-size:.62rem; flex:none; order:1; }
+  .slot-card.tarea.hecha .tarea-tick{ order:3; margin-left:auto; width:18px; height:18px; }
+  .slot-card.tarea.hecha .tarea-txt{ order:2; flex:1; min-width:0; overflow:hidden; padding:0; justify-content:flex-start; text-align:left; text-decoration:line-through; font-size:.68rem; white-space:nowrap; text-overflow:ellipsis; }
   .slot-card.tarea .tarea-txt{ flex:1; display:flex; align-items:center; justify-content:center; text-align:center; padding:2px 6px 8px; font-size:0.74rem; font-weight:600; color:inherit; line-height:1.25; overflow:hidden; }
   .slot-card.libre{ background:transparent; border-style:dashed; padding-bottom:6px; }
   .slot-card.libre .slot-hora{ color:var(--ink-soft); padding-bottom:0; }
@@ -1635,7 +1642,12 @@ function renderCalendar(){
         pintarTarea(card, t);
         card.dataset.m = m;
         const rango = minutesToTime(m);
-        card.innerHTML = `<div class="slot-hora">${rango}</div><div class="tarea-txt">${escapeHtml(String(t.title).replace(/\s*\n\s*/g, ' · '))}</div>`;
+        card.innerHTML = `<div class="slot-hora"><span>${rango}</span><input type="checkbox" class="tarea-tick" aria-label="Hecha"></div><div class="tarea-txt">${escapeHtml(String(t.title).replace(/\s*\n\s*/g, ' · '))}</div>`;
+        if(t.hecha) card.classList.add('hecha');
+        const tick = card.querySelector('.tarea-tick');
+        tick.checked = !!t.hecha;
+        tick.addEventListener('click', (ev)=>{ ev.stopPropagation(); });
+        tick.addEventListener('change', ()=>{ t.hecha = tick.checked; saveEvents(); renderCalendar(); });
         card.addEventListener('click', (ev)=>{ ev.stopPropagation(); openDetail(t.id, iso); });
         col.appendChild(card);
         return;
@@ -2217,7 +2229,7 @@ document.getElementById('saveEventBtn').addEventListener('click', ()=>{
   if(currentType === 'personal' && document.getElementById('f-tarea-hora').checked){
     base.conHorario = true;
   }
-  { const prevEv = editingId ? events.find(e=> e.id === editingId) : null; if(prevEv && prevEv.color && currentType === 'personal') base.color = prevEv.color; }   // al editar, conserva su color
+  { const prevEv = editingId ? events.find(e=> e.id === editingId) : null; if(prevEv && prevEv.color && currentType === 'personal') base.color = prevEv.color; if(prevEv && prevEv.hecha && currentType === 'personal') base.hecha = true; }   // al editar, conserva su color
 
   let repDate;      // primer día en que aparece (para validar y para mostrarlo al guardar)
   let checkDates = [];
