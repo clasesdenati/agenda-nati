@@ -3537,8 +3537,18 @@ function renderArrancar(){
     row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);';
     row.innerHTML = `<div style="flex:1;min-width:0;"><div style="font-weight:700;">${i+1}. ${escapeHtml(a.nombre)}</div>
       <div style="color:var(--ink-soft);font-size:0.76rem;">desde el ${formatDMY(toISODate(new Date(a.createdAt)))}${a.nota ? ' · ' + escapeHtml(a.nota) : ''}</div></div>
+      <button type="button" class="btn-ghost arr-ed" aria-label="Editar nota" style="padding:6px 8px;">✎</button>
       <button type="button" class="btn-ghost arr-ag" style="border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;">Agendar</button>
       <button type="button" class="btn-ghost arr-del" aria-label="Borrar" style="padding:6px 8px;">✕</button>`;
+    row.querySelector('.arr-ed').addEventListener('click', ()=>{      // editar la nota sin perder el orden de llegada (createdAt no cambia)
+      const info = row.firstElementChild;
+      info.innerHTML = `<div style="font-weight:700;">${i+1}. ${escapeHtml(a.nombre)}</div><input type="text" class="arr-nota-ed" style="width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;" placeholder="Nota">`;
+      const inp = info.querySelector('input'); inp.value = a.nota || ''; inp.focus();
+      const guardar = ()=>{ a.nota = inp.value.trim(); saveArrancar(); renderArrancar(); };
+      inp.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); guardar(); } });
+      const ed = row.querySelector('.arr-ed'); ed.textContent = '✓'; ed.setAttribute('aria-label','Guardar nota');
+      ed.replaceWith(ed.cloneNode(true)); row.querySelector('.arr-ed').addEventListener('click', guardar);
+    });
     row.querySelector('.arr-del').addEventListener('click', ()=>{
       if(!confirm('¿Sacar a ' + a.nombre + ' de la lista?')) return;
       arrancar = arrancar.filter(x=> x.id !== a.id); saveArrancar(); renderArrancar();
