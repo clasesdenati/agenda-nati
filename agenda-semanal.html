@@ -115,6 +115,8 @@
   .mini-cal button{ position:relative; border:none; border-radius:50%; background:none; font-family:var(--font-num); font-size:0.9rem; color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; }
   .mini-cal button:active{ background:#eceef2; }
   .mini-cal button.feriado{ color:#B93B3B; font-weight:800; -webkit-text-stroke:0.5px #B93B3B; }
+  .mini-cal .pts{ position:absolute; top:4px; left:0; right:0; display:flex; justify-content:center; gap:3px; pointer-events:none; }
+  .mini-cal .pts i{ width:6px; height:6px; border-radius:50%; display:block; }
   .mini-cal button.hoy{ background:#d9f0ec; color:#1d6f65; font-weight:700; }
   .mini-cal button.con-clases::after{ content:''; position:absolute; left:50%; bottom:4px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:#203864; opacity:.55; }
   .mini-cal button.hoy.con-clases::after{ background:#1d6f65; opacity:.7; }
@@ -2884,6 +2886,21 @@ function renderMiniCal(){
     if(iso === hoyISO) b.classList.add('hoy');
     if(feriadoDe(iso)){ b.classList.add('feriado'); b.title = feriadoDe(iso); }
     if(eventsForDate(d).some(e=> e.type !== 'personal')) b.classList.add('con-clases');
+    // puntitos: color de la primera tarea pendiente del día + rojo de Pruebas
+    const tareaPend = eventsForDate(d).filter(e=> e.type === 'personal' && !e.hecha)[0];
+    const hayPrueba = alumnos.some(a=> a.examen === iso);
+    if(tareaPend || hayPrueba){
+      const pts = document.createElement('span'); pts.className = 'pts';
+      if(tareaPend){
+        const n = parseInt(((tareaPend.color) || '#D0EDE0').slice(1), 16);
+        const r = (n>>16 & 255)/255, g = (n>>8 & 255)/255, bl = (n & 255)/255;
+        const mx = Math.max(r,g,bl), mn = Math.min(r,g,bl), dd = mx - mn; let h = 0;
+        if(dd){ h = mx === r ? ((g-bl)/dd) % 6 : mx === g ? (bl-r)/dd + 2 : (r-g)/dd + 4; h = Math.round(h*60); if(h < 0) h += 360; }
+        pts.insertAdjacentHTML('beforeend', `<i style="background:hsl(${h},55%,62%)"></i>`);   // mismo tono de la tarea, más intenso para que se vea
+      }
+      if(hayPrueba) pts.insertAdjacentHTML('beforeend', '<i style="background:#C94C4C"></i>');
+      b.appendChild(pts);
+    }
     b.addEventListener('click', ()=>{ irAFecha(d); calOverlay.classList.remove('open'); renderCalendar(); });
     grid.appendChild(b);
   }
