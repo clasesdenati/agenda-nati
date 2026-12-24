@@ -1353,11 +1353,25 @@ function archivarYCrearFicha(idViejo, anio){
   alumnos.push(n);
   const ini = anio + '-01-01';
   events.forEach(e=>{   // las clases fijas que siguen en el año nuevo pasan a la ficha nueva
-    if(e.alumnoId === v.id && e.type === 'recurrente' && (!e.untilDate || e.untilDate >= ini)) e.alumnoId = n.id;
+    if(e.alumnoId !== v.id) return;
+    if(e.type === 'recurrente' ? (!e.untilDate || e.untilDate >= ini) : (e.type !== 'personal' && e.date >= ini)) e.alumnoId = n.id;
   });
   saveAlumnos();
   localStorage.setItem('agenda_eventos', JSON.stringify(events));
   return n;
+}
+// Año nuevo: las fichas de años anteriores se archivan solas. Los que siguen (clase fija vigente o clases
+// agendadas desde el 1/1) reciben su ficha del año, en el mismo orden que tenían; los que no siguen quedan archivados, sin ficha nueva.
+function archivadoAnual(){
+  const Y = new Date().getFullYear(), ini = Y + '-01-01';
+  const pend = alumnos.filter(a=> !a.archivado && anioDeAlumno(a) < Y && cadenaFichas(a.id).slice(-1)[0].id === a.id)
+    .sort((x,y)=> anioDeAlumno(x) - anioDeAlumno(y) || (x.nro||0) - (y.nro||0));
+  pend.forEach(a=>{
+    const sigue = events.some(e=> e.alumnoId === a.id && e.type !== 'personal' &&
+      (e.type === 'recurrente' ? (!e.untilDate || e.untilDate >= ini) : (e.date || '') >= ini));
+    if(sigue) archivarYCrearFicha(a.id, Y);
+    else { a.archivado = true; saveAlumnos(); }
+  });
 }
 // Toda clase tiene que tener ficha: si falta (datos viejos, respaldos, lista de
 // espera…) se vincula por nombre exacto o se crea una ficha con ese nombre.
@@ -4711,6 +4725,7 @@ document.getElementById('fa-merge-ok').addEventListener('click', ()=>{
 
 /* ---------------- Inicio ---------------- */
 try{ ensureAlumnos(); }catch(err){ console.error(err); }
+try{ archivadoAnual(); }catch(err){ console.error(err); }
 renderCalendar();
 syncFrozenColumn();
 </script>
