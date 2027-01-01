@@ -951,6 +951,7 @@ window.addEventListener('error', function(e){
     <div class="hist-ctrl" id="alumnosOrden" style="margin-bottom:8px;margin-top:0;">
       <button type="button" class="hist-pill active" data-o="nro">Por número</button>
       <button type="button" class="hist-pill" data-o="az">A–Z</button>
+      <button type="button" class="hist-pill" data-o="arch">Archivados</button>
       <span id="alumnosCount" style="margin-left:auto;font-family:var(--font-ui);font-size:0.74rem;color:var(--ink-soft);"></span>
     </div>
     <div id="alumnosList"></div>
@@ -4224,7 +4225,7 @@ function renderAlumnosList(){
   const qraw = document.getElementById('alumnosSearch').value.trim().toLowerCase();
   const sinG = t=> normName(t).replace(/[°º]/g,'').replace(/\s+/g,' ').trim();
   const coincide = a=>{
-    if(a.archivado && !qraw) return false;     // las fichas archivadas se ven desde la ficha nueva (Clases › Archivado) o buscándolas
+    if(!!a.archivado !== (alumnosOrden === 'arch')) return false;   // la búsqueda normal no incluye archivados; se buscan en «Archivados»
     if(!qraw) return true;
     if(normName(a.nombre).includes(q) && q) return true;
     if(q && sinG(a.nivel || '').includes(sinG(q))) return true;
@@ -4237,7 +4238,7 @@ function renderAlumnosList(){
   document.getElementById('alumnosCount').textContent = items.length;
   renderSugerenciasNivel(qraw);
   if(items.length === 0){
-    list.innerHTML = '<p style="color:var(--ink-soft);font-size:0.88rem;">' + (alumnos.length ? 'No encontré ese alumno.' : 'Todavía no hay alumnos. Se crean solos al agendar una clase.') + '</p>';
+    list.innerHTML = '<p style="color:var(--ink-soft);font-size:0.88rem;">' + (alumnosOrden === 'arch' && !qraw ? 'No hay fichas archivadas.' : alumnos.length ? 'No encontré ese alumno.' : 'Todavía no hay alumnos. Se crean solos al agendar una clase.') + '</p>';
     return;
   }
   items.forEach(a=>{
@@ -4246,7 +4247,7 @@ function renderAlumnosList(){
     row.className = 'alumno-row';
     const meta = a.nivel || '';
     row.innerHTML = `<span style="font-weight:600;">${escapeHtml(a.nombre)} <span style="font-weight:400;font-family:var(--font-num);font-size:0.72rem;color:var(--ink-soft);">${numeroAlumno(a)}</span></span>
-      <span class="ar-meta">${a.archivado ? '<span>archivada · </span>' : ''}${sim.length ? '<span style="color:#b4482b;font-weight:600;">¿repetido? </span>' : ''}${escapeHtml(meta)}</span>`;
+      <span class="ar-meta">${sim.length ? '<span style="color:#b4482b;font-weight:600;">¿repetido? </span>' : ''}${escapeHtml(meta)}</span>`;
     row.addEventListener('click', ()=> openAlumno(a.id));
     list.appendChild(row);
   });
